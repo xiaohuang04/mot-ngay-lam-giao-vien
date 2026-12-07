@@ -255,7 +255,7 @@ html, body {
   flex: 0 0 auto;
   background: var(--emerald-deep);
   color: #FFFFFF;
-  padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2181,7 +2181,7 @@ h1, h2, h3, h4,
   flex: 0 0 auto;
   background: var(--emerald-deep);
   color: #FFFFFF;
-  padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
