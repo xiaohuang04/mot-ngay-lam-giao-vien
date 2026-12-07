@@ -46,12 +46,12 @@ window.GameMinigames = (function () {
     const isGroupMode = day >= 2 && !isInspect && Math.random() < 0.38;
 
     const speedPool = [
-      { id: 'slow', label: 'Nhịp Chậm', spawnMs: 1120, lifeMs: 3150, maxConc: 3, burst: 0.05, cls: 'tier-1' },
-      { id: 'normal', label: 'Bình thường', spawnMs: 780, lifeMs: 2550, maxConc: 4, burst: 0.22, cls: 'tier-2' },
-      { id: 'fast', label: 'Nhịp Nhanh', spawnMs: 520, lifeMs: 2050, maxConc: 5, burst: 0.4, cls: 'tier-4' }
+      { id: 'slow', label: 'Nhịp Chậm', spawnMs: 920, lifeMs: 2350, maxConc: 4, burst: 0.12, cls: 'tier-1' },
+      { id: 'normal', label: 'Bình thường', spawnMs: 650, lifeMs: 1920, maxConc: 5, burst: 0.28, cls: 'tier-2' },
+      { id: 'fast', label: 'Nhịp Nhanh', spawnMs: 450, lifeMs: 1580, maxConc: 6, burst: 0.46, cls: 'tier-4' }
     ];
     const rSpd = Math.random();
-    const speedProfile = rSpd < 0.32 ? speedPool[0] : rSpd < 0.68 ? speedPool[1] : speedPool[2];
+    const speedProfile = rSpd < 0.2 ? speedPool[0] : rSpd < 0.62 ? speedPool[1] : speedPool[2];
 
     const ratioPool = [
       { id: 'sleepy', label: 'Lớp hay ngủ gật — Cần LA gọi dậy', weights: [0.16, 0.2, 0.64] },
@@ -62,12 +62,12 @@ window.GameMinigames = (function () {
     const ratioProfile = ratioPool[Math.floor(Math.random() * ratioPool.length)];
 
     const durationMs = lessonPlan === 2 ? 18500 : lessonPlan === 1 ? 17000 : 15000;
-    let spawnIntervalMs = (isGroupMode ? speedProfile.spawnMs + 160 : speedProfile.spawnMs) + (lessonPlan === 2 ? 80 : lessonPlan === 0 ? -80 : 0);
-    let bubbleLifeMs = (isGroupMode ? speedProfile.lifeMs + 350 : speedProfile.lifeMs) + (lessonPlan === 2 ? 300 : lessonPlan === 0 ? -280 : 0);
-    if (isExhausted) bubbleLifeMs *= 0.86;
-    if (isSleepDeprived) bubbleLifeMs *= 0.86;
-    spawnIntervalMs = Math.max(400, spawnIntervalMs);
-    bubbleLifeMs = Math.max(1550, bubbleLifeMs);
+    let spawnIntervalMs = (isGroupMode ? speedProfile.spawnMs + 130 : speedProfile.spawnMs) + (lessonPlan === 2 ? 50 : lessonPlan === 0 ? -70 : 0);
+    let bubbleLifeMs = (isGroupMode ? speedProfile.lifeMs + 240 : speedProfile.lifeMs) + (lessonPlan === 2 ? 180 : lessonPlan === 0 ? -220 : 0);
+    if (isExhausted) bubbleLifeMs *= 0.85;
+    if (isSleepDeprived) bubbleLifeMs *= 0.85;
+    spawnIntervalMs = Math.max(350, spawnIntervalMs);
+    bubbleLifeMs = Math.max(1220, bubbleLifeMs);
 
     // Quy ước: Đúng 50% xác suất nổ ra Sự cố giữa giờ (random KHÔNG trùng đến khi hết bộ!)
     const willHaveIncident = Math.random() < 0.5;

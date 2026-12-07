@@ -334,6 +334,26 @@ window.GameIcons = (function () {
           <path d="M15.5 12H6.5M6.5 12L11.2 7.3M6.5 12L11.2 16.7" stroke="#183E37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         `, size, extraClass);
 
+      case 'arrowRight':
+        return svgWrap(`
+          <path d="M5.5 12H18.5M18.5 12L13.5 7M18.5 12L13.5 17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        `, size, extraClass);
+
+      case 'bed':
+        return svgWrap(`
+          <path d="M3 17.5V9.5C3 8.7 3.7 8 4.5 8H6.5V12.5H20.5C21.3 12.5 22 13.2 22 14V17.5" stroke="#183E37" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="6.5" y="10" width="4.8" height="2.6" rx="1.2" fill="#FCECC8" stroke="#183E37" stroke-width="1.35"/>
+          <rect x="11.8" y="9.8" width="9.2" height="4.8" rx="1.8" fill="#D4EFE4" stroke="#183E37" stroke-width="1.5"/>
+          <path d="M3 15.2H22M4.2 17.5V19.5M20.8 17.5V19.5" stroke="#183E37" stroke-width="1.75" stroke-linecap="round"/>
+        `, size, extraClass);
+
+      case 'lampOff':
+        return svgWrap(`
+          <path d="M8 19.5H16M12 19.2V13.2" stroke="#183E37" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M6.8 13.2L9.2 6.2H14.8L17.2 13.2H6.8Z" fill="#D8CCB8" stroke="#183E37" stroke-width="1.65" stroke-linejoin="round"/>
+          <path d="M16.8 4.6C15.5 4.9 14.8 6.1 15.1 7.3C15.4 8.4 16.5 9.1 17.7 8.8C16.9 8.5 16.4 7.7 16.4 6.7C16.4 5.8 16.8 5.1 17.4 4.7" stroke="#E09624" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+        `, size, extraClass);
+
       case 'phoneApp':
         return svgWrap(`
           <rect x="6" y="2.6" width="12" height="18.8" rx="2.6" fill="#FAF5EA" stroke="#183E37" stroke-width="1.65"/>

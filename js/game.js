@@ -36,6 +36,8 @@
   let staffChatterTimer = null;
   let sceneBubbleTimer = null;
   let autoSaveTimer = null;
+  let dayEndTimer = null;
+  let dayEndData = null;
   let pendingOutcome = null;
   let currentClassStep = null; // 'event' | 'post'
   let activeEvent = null;
@@ -230,6 +232,16 @@
       hsgPlan: 0,
       hsgTopicName: '',
       seenFirstFridayTip: false,
+      dayStartSnap: {
+        day: 1,
+        energy: 85,
+        morale: 80,
+        quality: 30,
+        reputation: 50,
+        money: 350000,
+        gradedPapers: 0,
+        tutorSessions: 0
+      },
       ended: null
     };
   }
@@ -252,6 +264,18 @@
     if (typeof s.hsgPlan !== 'number') s.hsgPlan = 0;
     if (typeof s.hsgTopicName !== 'string') s.hsgTopicName = '';
     if (typeof s.seenFirstFridayTip !== 'boolean') s.seenFirstFridayTip = false;
+    if (!s.dayStartSnap || typeof s.dayStartSnap !== 'object') {
+      s.dayStartSnap = {
+        day: s.day,
+        energy: s.energy,
+        morale: s.morale,
+        quality: s.quality,
+        reputation: s.reputation,
+        money: s.money,
+        gradedPapers: (s.totalStats && s.totalStats.gradedPapers) || 0,
+        tutorSessions: (s.totalStats && s.totalStats.tutorSessions) || 0
+      };
+    }
     if (typeof s.teacherName !== 'string') s.teacherName = '';
     if (s.teacherGender !== 'male' && s.teacherGender !== 'female') s.teacherGender = 'male';
     if (!s.saveCode) s.saveCode = generateSaveCode();
@@ -776,7 +800,96 @@
     }
   }
 
+  function captureDaySnapshot() {
+    if (!state) return;
+    state.dayStartSnap = {
+      day: state.day,
+      energy: state.energy,
+      morale: state.morale,
+      quality: state.quality,
+      reputation: state.reputation,
+      money: state.money,
+      gradedPapers: state.totalStats.gradedPapers,
+      tutorSessions: state.totalStats.tutorSessions
+    };
+  }
+
+  function calcNightSleepGain() {
+    let nightSleep = 14 + (state.upgrades.deskLamp ? 6 : 0);
+    if (state.buffs.coffeeToday && state.buffs.teaToday) nightSleep += 2;
+    else if (state.buffs.coffeeToday) nightSleep -= 10;
+    else if (state.buffs.teaToday) nightSleep += 12;
+    if (state.buffs.weekBuff === 'refreshed') nightSleep += 6;
+    return Math.max(0, nightSleep);
+  }
+
   function advanceToNextDay(fromSickDay) {
+    if (fromSickDay || (HK2_COMING_SOON && state.day >= 30)) {
+      commitAdvanceToNextDay(fromSickDay);
+      return;
+    }
+
+    const snap = state.dayStartSnap || {
+      energy: state.energy,
+      morale: state.morale,
+      quality: state.quality,
+      reputation: state.reputation,
+      money: state.money,
+      gradedPapers: state.totalStats.gradedPapers,
+      tutorSessions: state.totalStats.tutorSessions
+    };
+    const planObj = window.GameData.LESSON_LEVELS[state.lessonPlan] || { name: 'Chưa soạn' };
+    dayEndData = {
+      finishedDay: state.day,
+      finishedSem: state.getSemester(),
+      finishedWeekday: state.getWeekdayName(),
+      nextDay: state.day + 1,
+      stats: {
+        energy: state.energy,
+        morale: state.morale,
+        quality: state.quality,
+        reputation: state.reputation,
+        money: state.money
+      },
+      deltas: {
+        energy: state.energy - snap.energy,
+        morale: state.morale - snap.morale,
+        quality: state.quality - snap.quality,
+        reputation: state.reputation - snap.reputation,
+        money: state.money - snap.money
+      },
+      gradedToday: Math.max(0, state.totalStats.gradedPapers - (snap.gradedPapers || 0)),
+      tutorToday: Math.max(0, state.totalStats.tutorSessions - (snap.tutorSessions || 0)),
+      totalPapersLeft: state.getTotalPapers(),
+      lessonPlanName: planObj.name,
+      nightSleepPreview: calcNightSleepGain(),
+      sleepDeprivedTomorrow: !!state.buffs.sleepDeprivedTomorrow,
+      phase: 'sleep'
+    };
+
+    if (dayEndTimer) {
+      clearTimeout(dayEndTimer);
+      dayEndTimer = null;
+    }
+    pendingOutcome = null;
+    currentClassStep = null;
+    activeEvent = null;
+    activeMinigame = null;
+    shopOpen = false;
+    menuOpen = false;
+    uiMode = 'day_end';
+    window.GameAudio && window.GameAudio.chill();
+    saveState();
+    renderApp();
+  }
+
+  function commitAdvanceToNextDay(fromSickDay) {
+    if (dayEndTimer) {
+      clearTimeout(dayEndTimer);
+      dayEndTimer = null;
+    }
+    dayEndData = null;
+    uiMode = 'playing';
     state.day++;
     pendingOutcome = null;
     currentClassStep = null;
@@ -1023,6 +1136,10 @@
     if (state.day === 5 && !state.seenFirstFridayTip) {
       firstFridayTipOpen = true;
       state.seenFirstFridayTip = true;
+    }
+
+    if (!state.dayStartSnap || state.dayStartSnap.day !== state.day) {
+      captureDaySnapshot();
     }
 
     saveState();
@@ -1886,6 +2003,10 @@
         return;
       }
       renderFxLabScreen(app);
+      return;
+    }
+    if (uiMode === 'day_end') {
+      renderDayEndScreen(app);
       return;
     }
     if (uiMode === 'coming_soon') {
@@ -4083,6 +4204,200 @@
         </div>
       </div>
     `;
+  }
+
+  function renderDayEndScreen(app) {
+    if (!dayEndData || !state) {
+      uiMode = 'playing';
+      renderApp();
+      return;
+    }
+    const d = dayEndData;
+
+    if (d.phase === 'sleep') {
+      app.innerHTML = `
+        <div class="game-shell day-end-screen day-end-sleeping" id="sleep-stage-wrap">
+          <button type="button" class="sleep-skip-btn" id="btn-skip-sleep">Bỏ qua</button>
+          <div class="sleep-scene-box">
+            <div class="sleep-room-frame">
+              <div class="sleep-lamp-glow"></div>
+              <div class="sleep-moon-badge">${ico('evening', 24)}</div>
+              <div class="sleep-zzz" aria-hidden="true">
+                <span class="zzz-1">Z</span>
+                <span class="zzz-2">z</span>
+                <span class="zzz-3">z</span>
+              </div>
+
+              <!-- Cảnh phòng ngủ phẳng tối giản + hiệu ứng kéo chăn đi ngủ -->
+              <svg class="sleep-bed-svg" viewBox="0 0 240 164" fill="none" aria-hidden="true">
+                <!-- Bàn đầu giường & Đèn ngủ -->
+                <rect x="176" y="88" width="44" height="44" rx="6" fill="#C9A87C" stroke="#183E37" stroke-width="2"/>
+                <line x1="184" y1="104" x2="212" y2="104" stroke="#183E37" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M198 88V68" stroke="#183E37" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="sleep-lampshade" d="M182 68L189 48H207L214 68H182Z" fill="#F2B83B" stroke="#183E37" stroke-width="2" stroke-linejoin="round"/>
+                <rect x="188" y="84" width="20" height="4" rx="2" fill="#183E37"/>
+
+                <!-- Khung đầu giường & Nệm -->
+                <rect x="20" y="54" width="144" height="18" rx="6" fill="#B58E5E" stroke="#183E37" stroke-width="2"/>
+                <rect x="24" y="70" width="136" height="72" rx="10" fill="#FAF5EA" stroke="#183E37" stroke-width="2"/>
+                <!-- Gối mềm -->
+                <rect x="46" y="76" width="92" height="24" rx="10" fill="#FCECC8" stroke="#183E37" stroke-width="1.8"/>
+
+                <!-- Nhân vật giáo viên nằm nhắm mắt nghỉ ngơi -->
+                <circle cx="92" cy="88" r="15" fill="#F9DFC4" stroke="#183E37" stroke-width="2"/>
+                <path d="M77.5 85 C78 75 84 72 92 72 C100 72 106 75 106.5 85 C103 80.5 98 79.5 92 79.5 C86 79.5 81 81 77.5 85 Z" fill="#183E37"/>
+                <!-- Hai mắt nhắm ngủ bình yên -->
+                <path d="M84 89 Q86.8 91.5 89.6 89" stroke="#183E37" stroke-width="1.9" stroke-linecap="round"/>
+                <path d="M94.4 89 Q97.2 91.5 100 89" stroke="#183E37" stroke-width="1.9" stroke-linecap="round"/>
+                <path d="M89.2 95.5 Q92 97.2 94.8 95.5" stroke="#183E37" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- Vai áo ngủ -->
+                <path d="M62 126 C62 108 74 103 92 103 C110 103 122 108 122 126 Z" fill="#D4EFE4" stroke="#183E37" stroke-width="2"/>
+
+                <!-- Tấm chăn kéo trượt từ dưới lên đắp kín ngang vai! -->
+                <g class="sleep-blanket-group">
+                  <rect x="24" y="102" width="136" height="44" rx="9" fill="#21544B" stroke="#183E37" stroke-width="2"/>
+                  <rect x="24" y="102" width="136" height="12" rx="5" fill="#E8D6B3" stroke="#183E37" stroke-width="2"/>
+                  <line x1="42" y1="126" x2="142" y2="126" stroke="#2F6E61" stroke-width="2" stroke-linecap="round"/>
+                </g>
+
+                <!-- Chân giường -->
+                <rect x="26" y="142" width="10" height="10" rx="3" fill="#183E37"/>
+                <rect x="148" y="142" width="10" height="10" rx="3" fill="#183E37"/>
+              </svg>
+
+              <!-- Màn tắt đèn chuyển dần sang bóng tối ban đêm -->
+              <div class="sleep-dark-curtain"></div>
+            </div>
+
+            <div class="sleep-status-pill" id="sleep-status-pill">
+              ${ico('bed', 16)} <span id="sleep-status-txt">Kéo chăn nghỉ ngơi...</span>
+            </div>
+            <div class="sleep-day-sub">Kết thúc Ngày ${d.finishedDay} • ${d.finishedWeekday}</div>
+          </div>
+        </div>
+      `;
+
+      const txtEl = $('#sleep-status-txt');
+      const pillEl = $('#sleep-status-pill');
+      const toLightsOut = setTimeout(() => {
+        if (uiMode !== 'day_end' || !dayEndData || dayEndData.phase !== 'sleep') return;
+        if (txtEl) txtEl.textContent = 'Tắt đèn đi ngủ...';
+        if (pillEl) pillEl.innerHTML = `${ico('lampOff', 16)} <span>Tắt đèn đi ngủ...</span>`;
+      }, 950);
+
+      dayEndTimer = setTimeout(() => {
+        clearTimeout(toLightsOut);
+        if (uiMode !== 'day_end' || !dayEndData) return;
+        dayEndData.phase = 'summary';
+        renderApp();
+      }, 2150);
+
+      const skipBtn = $('#btn-skip-sleep');
+      if (skipBtn) {
+        skipBtn.addEventListener('click', () => {
+          clearTimeout(toLightsOut);
+          if (dayEndTimer) { clearTimeout(dayEndTimer); dayEndTimer = null; }
+          if (dayEndData) {
+            dayEndData.phase = 'summary';
+            renderApp();
+          }
+        });
+      }
+      return;
+    }
+
+    // PHASE 2: TỔNG KẾT TRONG NGÀY + NÚT NEXT SANG NGÀY TIẾP THEO
+    const fmtDelta = (val, suffix = '') => {
+      if (!val) return '<span class="ds-delta neutral">0</span>';
+      const cls = val > 0 ? 'pos' : 'neg';
+      const sign = val > 0 ? '+' : '';
+      return `<span class="ds-delta ${cls}">${sign}${val}${suffix}</span>`;
+    };
+    const fmtMoneyDelta = (val) => {
+      if (!val) return '<span class="ds-delta neutral">0đ</span>';
+      const cls = val > 0 ? 'pos' : 'neg';
+      const sign = val > 0 ? '+' : '-';
+      return `<span class="ds-delta ${cls}">${sign}${formatShortVND(Math.abs(val))}</span>`;
+    };
+
+    app.innerHTML = `
+      <div class="game-shell day-end-screen day-end-summary">
+        <div class="ds-card">
+          <div class="ds-head">
+            <div class="ds-title-row">
+              <span class="ds-head-ico">${ico('bed', 20)}</span>
+              <div>
+                <div class="ds-kicker">HK${d.finishedSem} • ${d.finishedWeekday.toUpperCase()}</div>
+                <h2 class="ds-title">Tổng kết Ngày ${d.finishedDay}</h2>
+              </div>
+            </div>
+            <span class="ds-night-chip">${ico('evening', 14)} Hết ngày</span>
+          </div>
+
+          <div class="ds-stats-list">
+            <div class="ds-stat-row">
+              <span class="ds-s-left">${ico('energy', 17)} <span>Thể lực</span></span>
+              <span class="ds-s-right"><strong>${d.stats.energy}/100</strong> ${fmtDelta(d.deltas.energy)}</span>
+            </div>
+            <div class="ds-stat-row">
+              <span class="ds-s-left">${ico('morale', 17)} <span>Tinh thần</span></span>
+              <span class="ds-s-right"><strong>${d.stats.morale}/100</strong> ${fmtDelta(d.deltas.morale)}</span>
+            </div>
+            <div class="ds-stat-row">
+              <span class="ds-s-left">${ico('quality', 17)} <span>Chất lượng lớp</span></span>
+              <span class="ds-s-right"><strong>${d.stats.quality}%</strong> ${fmtDelta(d.deltas.quality, '%')}</span>
+            </div>
+            <div class="ds-stat-row">
+              <span class="ds-s-left">${ico('reputation', 17)} <span>Uy tín</span></span>
+              <span class="ds-s-right"><strong>${d.stats.reputation}/100</strong> ${fmtDelta(d.deltas.reputation)}</span>
+            </div>
+            <div class="ds-stat-row">
+              <span class="ds-s-left">${ico('money', 17)} <span>Tài chính</span></span>
+              <span class="ds-s-right"><strong>${formatShortVND(d.stats.money)}</strong> ${fmtMoneyDelta(d.deltas.money)}</span>
+            </div>
+          </div>
+
+          <div class="ds-activity-grid">
+            <div class="ds-act-box">
+              <span class="ds-act-ico">${ico('penRed', 16)}</span>
+              <div class="ds-act-txt"><small>Chấm hôm nay</small><strong>${d.gradedToday} tờ</strong></div>
+            </div>
+            <div class="ds-act-box">
+              <span class="ds-act-ico">${ico('lesson', 16)}</span>
+              <div class="ds-act-txt"><small>KHDH chuẩn bị</small><strong>${d.lessonPlanName}</strong></div>
+            </div>
+            <div class="ds-act-box">
+              <span class="ds-act-ico">${ico('tutor', 16)}</span>
+              <div class="ds-act-txt"><small>Dạy thêm tối</small><strong>${d.tutorToday} ca</strong></div>
+            </div>
+            <div class="ds-act-box">
+              <span class="ds-act-ico">${ico('paper', 16)}</span>
+              <div class="ds-act-txt"><small>Bài còn tồn</small><strong>${d.totalPapersLeft} tờ</strong></div>
+            </div>
+          </div>
+
+          <div class="ds-sleep-banner ${d.sleepDeprivedTomorrow ? 'warn' : ''}">
+            ${ico(d.sleepDeprivedTomorrow ? 'warning' : 'lampOff', 16)}
+            <span>${d.sleepDeprivedTomorrow
+              ? `Đêm nay cày khuya — sáng Ngày ${d.nextDay} sẽ bị Thiếu ngủ & hồi sức kém hơn!`
+              : `Giấc ngủ đêm nay giúp hồi phục <b>+${d.nightSleepPreview} Thể lực</b> cho sáng Ngày ${d.nextDay}.`}</span>
+          </div>
+
+          <button type="button" class="btn-primary-3d btn-day-next" id="btn-day-end-next">
+            <span>Next • Sang Ngày ${d.nextDay}</span>
+            ${ico('arrowRight', 18)}
+          </button>
+        </div>
+      </div>
+    `;
+
+    const nextBtn = $('#btn-day-end-next');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        window.GameAudio && window.GameAudio.schoolBell();
+        commitAdvanceToNextDay(false);
+      });
+    }
   }
 
   function renderComingSoonScreen(app) {
