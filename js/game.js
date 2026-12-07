@@ -166,19 +166,8 @@
       reputation: 50,
       money: 350000,
       lessonPlan: 1,
-      // Khởi đầu Day 1 có sẵn 10 bài kiểm tra đầu tuần để GV thấy chồng bài 3D và trải nghiệm chấm nhanh giờ trưa ngay!
-      paperBatches: [
-        {
-          id: 1,
-          label: 'Bài kiểm tra Toán đầu tuần',
-          count: 10,
-          createdDay: 1,
-          dueDay: 4,
-          templateIds: window.MathBank ? window.MathBank.pickExamTemplates(5) : [],
-          overduePenalized: false
-        }
-      ],
-      nextBatchId: 2,
+      paperBatches: [],
+      nextBatchId: 1,
       upgrades: {
         redPen: false,
         deskLamp: false,
